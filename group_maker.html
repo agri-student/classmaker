@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>班決めアプリ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+ 
+<header>
+  <h1>班決め<span class="accent">アプリ</span></h1>
+  <div class="subtitle">履歴回避つき自動班分け / for 西条農業高校</div>
+</header>
+ 
+<div class="container">
+ 
+  <!-- 設定パネル -->
+  <div class="panel">
+    <div class="tabs">
+      <div class="tab active" data-tab="basic">基本</div>
+      <div class="tab" data-tab="advanced">詳細</div>
+      <div class="tab" data-tab="history">履歴</div>
+    </div>
+ 
+    <!-- 基本タブ -->
+    <div class="tab-content active" id="tab-basic">
+      <h2>名簿読み込み</h2>
+      <div class="field">
+        <label>CSVファイル（番号,氏名,性別）</label>
+        <input type="file" id="csvFile" accept=".csv">
+        <div class="small-note">性別列は M/F または 男/女。省略可</div>
+      </div>
+      <div class="row">
+        <button class="secondary" id="loadSample">サンプル読込</button>
+        <button class="secondary" id="clearList">クリア</button>
+      </div>
+ 
+      <h2 style="margin-top:18px">班分け設定</h2>
+      <div class="field">
+        <label>分け方</label>
+        <select id="divideMode">
+          <option value="groupCount">班の数で指定</option>
+          <option value="memberCount">1班の人数で指定（自動で割る）</option>
+          <option value="composition">人数構成で指定</option>
+        </select>
+      </div>
+      <div class="field" id="simpleValueField">
+        <label>数</label>
+        <input type="number" id="divideValue" value="6" min="2" max="40">
+      </div>
+      <div class="field" id="compositionField" style="display:none">
+        <label>構成（「人数×班数」をカンマ区切り）</label>
+        <input type="text" id="composition" value="6x4,5x4" placeholder="例: 6x4,5x4">
+        <div class="small-note" id="compositionInfo">合計：—</div>
+        <button class="secondary" id="autoCompose" style="margin-top:6px;width:100%;padding:6px;font-size:12px">出席者数から自動提案</button>
+      </div>
+      <div class="field">
+        <label>
+          <input type="checkbox" id="balanceGender" checked> 男女バランスを揃える
+        </label>
+      </div>
+      <div class="field">
+        <label>
+          <input type="checkbox" id="assignRoles"> 役割を自動割り当て
+        </label>
+        <div class="small-note">班長・記録・発表・タイムキーパー</div>
+      </div>
+ 
+      <button class="big" id="runBtn">🎲 班を決める</button>
+    </div>
+ 
+    <!-- 詳細タブ -->
+    <div class="tab-content" id="tab-advanced">
+      <h2>履歴回避</h2>
+      <div class="field">
+        <label>
+          <input type="checkbox" id="avoidHistory" checked> 過去と同じ班を避ける
+        </label>
+      </div>
+      <div class="field">
+        <label>遡る回数：<span id="historyDepthLabel">3</span>回</label>
+        <input type="range" id="historyDepth" min="1" max="10" value="3" style="width:100%">
+      </div>
+ 
+      <h2 style="margin-top:18px">ペア禁止</h2>
+      <div class="field">
+        <label>同じ班にしない組み合わせ</label>
+        <textarea id="forbidPairs" placeholder="番号をカンマ区切りで1行ずつ&#10;例: 3,15&#10;7,22"></textarea>
+      </div>
+ 
+      <h2 style="margin-top:18px">固定配置</h2>
+      <div class="field">
+        <label>「番号:班番号」を1行ずつ</label>
+        <textarea id="fixedAssign" placeholder="例: 5:1&#10;12:3"></textarea>
+      </div>
+ 
+      <h2 style="margin-top:18px">最適化</h2>
+      <div class="field">
+        <label>試行回数：<span id="trialsLabel">200</span></label>
+        <input type="range" id="trials" min="50" max="1000" value="200" step="50" style="width:100%">
+        <div class="small-note">多いほど良い解が出るが時間がかかる</div>
+      </div>
+    </div>
+ 
+    <!-- 履歴タブ -->
+    <div class="tab-content" id="tab-history">
+      <h2>保存された履歴</h2>
+      <div id="historyInfo" class="history-info">履歴なし</div>
+      <div id="historyList"></div>
+      <button class="secondary danger" id="clearHistory" style="margin-top:10px;width:100%">履歴を全消去</button>
+      <div class="small-note" style="margin-top:8px">
+        履歴はこのブラウザに保存されます。クラスごとに端末を分けると安心です。
+      </div>
+    </div>
+  </div>
+ 
+  <!-- 結果エリア -->
+  <div class="panel">
+    <h2>👥 生徒一覧 <span id="presentCount" style="color:var(--text-dim);font-weight:normal;font-size:12px"></span></h2>
+    <div class="student-list" id="studentList">
+      <div style="padding:20px;text-align:center;color:var(--text-dim);font-size:13px">
+        CSVを読み込むか、サンプルを読込してください
+      </div>
+    </div>
+ 
+    <h2 style="margin-top:20px">📋 班分け結果</h2>
+    <div class="toolbar" id="resultToolbar" style="display:none">
+      <button class="secondary" id="saveHistoryBtn">✓ この結果を履歴に保存</button>
+      <button class="secondary" id="exportCsv">CSV出力</button>
+      <button class="secondary" id="printBtn">印刷</button>
+      <button class="secondary" id="reshuffleBtn">↻ もう一度</button>
+    </div>
+    <div class="result-area" id="resultArea">
+      <div class="result-empty">
+        <div class="icon">🎲</div>
+        <div>左の「班を決める」ボタンを押してください</div>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<!-- 抽選アニメーション -->
+<div class="lottery-overlay" id="lotteryOverlay">
+  <div class="lottery-content">
+    <div class="lottery-text" id="lotteryText">?</div>
+    <div class="lottery-label">SHUFFLING...</div>
+  </div>
+</div>
+ 
+<script src="script.js"></script>
+</body>
+</html>
